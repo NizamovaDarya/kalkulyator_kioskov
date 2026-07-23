@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Калькулятор количества киосков</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#ffffff; --border:#e2e0d8; --border-strong:#c9c6ba;
+    --text:#1f1e1c; --text-2:#5b594f; --text-muted:#8a887c;
+    --accent:#0f6e56; --accent-bg:#e1f5ee; --accent-text:#085041;
+    --amber:#854f0b; --amber-bg:#faeeda;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; padding:2rem 1.25rem 4rem; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    line-height:1.55;
+  }
+  .wrap{max-width:1020px; margin:0 auto;}
+  h1{font-size:22px; font-weight:600; margin:0 0 6px;}
+  .subtitle{color:var(--text-2); font-size:14px; margin:0 0 2rem;}
+  .grid{display:grid; grid-template-columns: 340px 1fr; gap:1.5rem;}
+  @media (max-width:820px){ .grid{grid-template-columns:1fr;} }
+  .panel{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:1.25rem 1.4rem; height:fit-content;}
+  .panel h2{font-size:15px; font-weight:600; margin:0 0 1rem;}
+  .field{margin-bottom:1.1rem;}
+  .field label{display:block; font-size:12.5px; color:var(--text-2); margin-bottom:5px;}
+  .field input[type=number]{
+    width:100%; padding:8px 10px; border:1px solid var(--border-strong); border-radius:8px;
+    font-size:14px; background:#fff; color:var(--text);
+  }
+  .field.important input[type=number]{ border:1.5px solid var(--amber); }
+  .rowlabel{display:flex; justify-content:space-between; align-items:baseline;}
+  .rowlabel span.val{font-size:13px; font-weight:600; color:var(--text);}
+  input[type=range]{width:100%; margin-top:4px;}
+  .hint{font-size:11.5px; color:var(--text-muted); margin-top:4px;}
+  .hint.warn{color:var(--amber);}
+  .divider{border-top:1px solid var(--border); margin:1rem 0;}
+
+  .check-banner{
+    background:var(--amber-bg); border-radius:10px; padding:.7rem .9rem; margin-bottom:1.1rem;
+    font-size:12px; color:var(--amber);
+  }
+
+  .cards{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:.9rem;}
+  @media (max-width:820px){ .cards{grid-template-columns:1fr;} }
+  .card{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:1rem 1.1rem; position:relative;}
+  .card.best{border:2px solid var(--accent);}
+  .card-badge{position:absolute; top:-10px; left:12px; font-size:10.5px; font-weight:600; color:var(--accent-text); background:var(--accent-bg); padding:2px 9px; border-radius:20px;}
+  .card h3{font-size:13px; font-weight:600; margin:0 0 .5rem; color:var(--text-2);}
+  .card .n{font-size:28px; font-weight:700; color:var(--text);}
+  .card .label{font-size:12px; color:var(--text-muted); margin-left:6px;}
+  .card .corr{font-size:11.5px; color:var(--text-muted); margin-top:.5rem;}
+  .card .detail{font-size:11.5px; color:var(--text-muted); margin-top:.3rem;}
+
+  .reliability-note{
+    margin-top:1rem; padding:.8rem 1rem; background:var(--card); border:1px solid var(--border);
+    border-radius:10px; font-size:12.5px; color:var(--text-2);
+  }
+  .reliability-note b{color:var(--text);}
+
+  footer{margin-top:2rem; font-size:11.5px; color:var(--text-muted);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Калькулятор количества киосков</h1>
+  <p class="subtitle">Три метода — надёжность каждого зависит от среднего чека точки. Проверено на 1123 ресторанах сети, сегментировано по чеку.</p>
+
+  <div class="grid">
+
+    <div class="panel">
+      <h2>Вводные</h2>
+
+      <div class="field">
+        <label>Общий прогноз заказов в месяц (все каналы)</label>
+        <input type="number" id="total" value="10500" min="0" step="100">
+      </div>
+
+      <div class="field important">
+        <label>Средний чек, ₽ <span style="color:var(--amber);">— ключевой параметр</span></label>
+        <input type="number" id="check" value="700" min="1" step="10">
+        <p class="hint warn" id="checkHint">Сеть: 324–1006₽, медиана 622₽. От этого значения зависит, какому методу верить (см. карточки ниже).</p>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="field">
+        <div class="rowlabel"><label>Доля заказов в зал (не доставка)</label><span class="val" id="dineOut">56%</span></div>
+        <input type="range" id="dine" min="0" max="100" value="56" step="1">
+      </div>
+
+      <div class="field">
+        <div class="rowlabel"><label>Доля заказов через киоск (от зала)</label><span class="val" id="kioskOut">64%</span></div>
+        <input type="range" id="kiosk" min="0" max="90" value="64" step="1">
+        <p class="hint">По умолчанию: 100% − 30% мобилка − 6% касса. Максимум в сети — 85%.</p>
+      </div>
+
+      <div class="field">
+        <div class="rowlabel"><label>Доля пикового часа <span style="color:var(--text-muted)">(для метода «матрица»)</span></label><span class="val" id="peakOut">16%</span></div>
+        <input type="range" id="peak" min="5" max="30" value="16" step="1">
+      </div>
+
+      <div class="field" style="margin-bottom:0;">
+        <label>Площадь зала, м² <span style="color:var(--text-muted)">(справочно, не влияет на расчёт)</span></label>
+        <input type="number" id="area" value="100" min="0" step="10">
+      </div>
+    </div>
+
+    <div>
+      <div class="check-banner" id="checkBanner">Текущий чек 700₽ — сегмент Q3 (622–695₽). В этом сегменте методы «оборот» и «матрица» почти равны по надёжности.</div>
+
+      <div class="cards">
+        <div class="card" id="card1">
+          <h3>По нагрузке на киоск</h3>
+          <div><span class="n" id="m1n">2</span><span class="label">киосков</span></div>
+          <div class="corr" id="m1corr">corr 0,12–0,29 по сегментам</div>
+          <div class="detail">Через киоск/день: <span id="m1b">0</span></div>
+        </div>
+        <div class="card" id="card2">
+          <h3>По обороту точки</h3>
+          <div><span class="n" id="m2n">4</span><span class="label">киосков</span></div>
+          <div class="corr" id="m2corr">corr 0,33–0,48 по сегментам</div>
+          <div class="detail">Оборот точки: <span id="m2a">0</span> млн ₽/мес</div>
+        </div>
+        <div class="card" id="card3">
+          <h3>Матрица аналитиков</h3>
+          <div><span class="n" id="m3n">1</span><span class="label">киосков</span></div>
+          <div class="corr" id="m3corr">corr 0,35–0,44 по сегментам</div>
+          <div class="detail">В пик-час: <span id="m3b">0</span> зак/час</div>
+        </div>
+      </div>
+
+      <div class="reliability-note" id="relNote"></div>
+    </div>
+  </div>
+
+  <footer>Надёжность по сегментам чека (corr дефицита с долей заказов через киоск, 1123 ресторана): Q1 &lt;561₽ — оборот 0,36 / матрица 0,36. Q2 561–622₽ — оборот 0,33 / матрица 0,35. Q3 622–695₽ — оборот 0,42 / матрица 0,43. Q4 &gt;695₽ — оборот 0,48 / матрица 0,44. Метод «по нагрузке» везде слабее из-за циклической зависимости. Площадь зала нигде не меняет итог.</footer>
+</div>
+
+<script>
+const xs1 = [16.79, 32.80, 50.71, 69.88, 88.68, 114.43, 146.02, 179.20, 213.33, 318.93];
+const ys1 = [2.00, 2.56, 2.63, 2.73, 3.06, 3.32, 3.72, 3.95, 3.95, 5.70];
+const xs2 = [1.64, 2.99, 4.82, 7.28, 10.58];
+const ys2 = [2.62, 2.90, 3.76, 4.38, 5.20];
+const matrix = [
+  [0,5,1],[5,10,1],[10,15,2],[15,20,2],[20,25,2],[25,30,2],[30,35,2],
+  [35,40,2],[40,45,3],[45,50,3],[50,55,3],[55,60,3],[60,65,3],[65,70,3],[70,75,3]
+];
+
+const segments = [
+  { lo:0,   hi:561, label:'Q1 (<561₽)', m2:0.359, m3:0.364 },
+  { lo:561, hi:622, label:'Q2 (561–622₽)', m2:0.325, m3:0.353 },
+  { lo:622, hi:695, label:'Q3 (622–695₽)', m2:0.421, m3:0.430 },
+  { lo:695, hi:1e9, label:'Q4 (>695₽)', m2:0.484, m3:0.438 }
+];
+
+function interp(xs, ys, v){
+  if (v<=xs[0]) return ys[0];
+  if (v>=xs[xs.length-1]){
+    const s=(ys[ys.length-1]-ys[ys.length-2])/(xs[xs.length-1]-xs[xs.length-2]);
+    return ys[ys.length-1]+s*(v-xs[xs.length-1]);
+  }
+  for(let i=0;i<xs.length-1;i++){
+    if(v>=xs[i] && v<=xs[i+1]){
+      const t=(v-xs[i])/(xs[i+1]-xs[i]);
+      return ys[i]+t*(ys[i+1]-ys[i]);
+    }
+  }
+  return ys[ys.length-1];
+}
+
+function matrixLookup(peakPerHour){
+  for(const [lo,hi,k] of matrix){ if(peakPerHour>lo && peakPerHour<=hi) return k; }
+  if (peakPerHour<=0) return 1;
+  const last = matrix[matrix.length-1];
+  const extra = Math.ceil((peakPerHour-last[1])/35);
+  return last[2]+extra;
+}
+
+function findSegment(check){
+  return segments.find(s => check>=s.lo && check<s.hi) || segments[segments.length-1];
+}
+
+const el = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString('ru-RU');
+
+function recalc(){
+  const total = parseFloat(el('total').value)||0;
+  const dinePct = parseFloat(el('dine').value)/100;
+  const kioskPct = parseFloat(el('kiosk').value)/100;
+  const check = parseFloat(el('check').value)||1;
+  const peakPct = parseFloat(el('peak').value)/100;
+
+  el('dineOut').textContent = el('dine').value+'%';
+  el('kioskOut').textContent = el('kiosk').value+'%';
+  el('peakOut').textContent = el('peak').value+'%';
+
+  const dineInDay = (total*dinePct)/30;
+  const kioskOrdDay = dineInDay*kioskPct;
+
+  const n1 = Math.max(2, Math.ceil(interp(xs1, ys1, kioskOrdDay)));
+  el('m1n').textContent = n1;
+  el('m1b').textContent = fmt(kioskOrdDay);
+
+  const revTotalMln = (dineInDay*30*check)/1_000_000;
+  const n2 = Math.max(2, Math.ceil(interp(xs2, ys2, revTotalMln)));
+  el('m2n').textContent = n2;
+  el('m2a').textContent = revTotalMln.toFixed(1);
+
+  const peakOrders = dineInDay*peakPct;
+  const n3 = matrixLookup(peakOrders);
+  el('m3n').textContent = n3;
+  el('m3b').textContent = fmt(peakOrders);
+
+  const seg = findSegment(check);
+  el('checkBanner').textContent = 'Текущий чек '+fmt(check)+'₽ — сегмент '+seg.label+'. ' +
+    (seg.m2>seg.m3
+      ? 'Метод «по обороту» точнее в этом сегменте.'
+      : seg===segments[0] || seg===segments[1]
+        ? 'Методы «оборот» и «матрица» почти равны — оборот не даёт явного преимущества.'
+        : 'Методы «оборот» и «матрица» почти равны по надёжности.');
+
+  document.querySelectorAll('.card').forEach(c=>c.classList.remove('best'));
+  document.querySelectorAll('.card-badge').forEach(b=>b.remove());
+  const bestCard = seg.m2 >= seg.m3 ? el('card2') : el('card3');
+  bestCard.classList.add('best');
+  const badge = document.createElement('span');
+  badge.className='card-badge';
+  badge.textContent='Надёжнее на этом чеке';
+  bestCard.appendChild(badge);
+
+  el('m2corr').textContent = 'corr '+seg.m2.toFixed(3)+' в сегменте '+seg.label;
+  el('m3corr').textContent = 'corr '+seg.m3.toFixed(3)+' в сегменте '+seg.label;
+
+  el('relNote').innerHTML = '<b>При чеке '+fmt(check)+'₽</b> ('+seg.label+') методы «по обороту» и «матрица аналитиков» дают близкую надёжность' +
+    (Math.abs(seg.m2-seg.m3)>0.03 ? ', но '+(seg.m2>seg.m3?'оборот заметно точнее':'матрица заметно точнее')+'.' : '.') +
+    ' Метод «по нагрузке на киоск» ни в одном сегменте не выигрывает — использовать только как справочный ориентир.';
+}
+
+['total','check','dine','kiosk','peak'].forEach(id => el(id).addEventListener('input', recalc));
+recalc();
+</script>
+</body>
+</html>
